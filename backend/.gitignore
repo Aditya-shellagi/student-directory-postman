@@ -1,0 +1,13 @@
+# Python virtual environment
+venv/
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# SQLite database (re-created and re-seeded on first run)
+*.db
+
+# Local environment settings
+.env

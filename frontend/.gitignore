@@ -1,0 +1,15 @@
+# Dependencies installed by npm
+node_modules/
+
+# Production build output
+dist/
+
+# Local environment settings
+.env
+.env.local
+
+# Databases (not used here, kept for consistency with the backend)
+*.db
+
+# Logs
+npm-debug.log*
