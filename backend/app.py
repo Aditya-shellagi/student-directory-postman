@@ -7,6 +7,7 @@ Every response has the same shape:
 
 import logging
 import os
+import sqlite3
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -72,6 +73,13 @@ def find_student(student_id):
     return get_db().execute("SELECT * FROM students WHERE id = ?", (student_id,)).fetchone()
 
 
+def duplicate_usn_response(db, error):
+    if str(error) != "UNIQUE constraint failed: students.usn":
+        raise error
+    db.rollback()
+    return fail("USN already exists", 409)
+
+
 # ---------- request logging ----------
 
 @app.after_request
@@ -90,7 +98,7 @@ def health():
 
 @app.get("/api/students")
 def list_students():
-    branch = request.form.get("branch")
+    branch = request.args.get("branch")
     db = get_db()
     if branch:
         rows = db.execute(
@@ -121,10 +129,14 @@ def create_student():
         return fail(error, 400)
 
     db = get_db()
-    cursor = db.execute(
-        "INSERT INTO students (name, usn, branch, semester) VALUES (?, ?, ?, ?)",
-        (student["name"], student["usn"], student["branch"], student["semester"]),
-    )
+    try:
+        cursor = db.execute(
+            "INSERT INTO students (name, usn, branch, semester) VALUES (?, ?, ?, ?)",
+            (student["name"], student["usn"], student["branch"], student["semester"]),
+        )
+    except sqlite3.IntegrityError as exc:
+        return duplicate_usn_response(db, exc)
+
     db.commit()
     return ok(row_to_dict(find_student(cursor.lastrowid)), 201)
 
@@ -154,10 +166,20 @@ def update_student(student_id):
         return fail(error, 400)
 
     db = get_db()
-    db.execute(
-        "UPDATE students SET name = ?, usn = ?, branch = ?, semester = ? WHERE id = ?",
-        (student["name"], student["usn"], student["branch"], student["semester"], student_id),
-    )
+    try:
+        db.execute(
+            "UPDATE students SET name = ?, usn = ?, branch = ?, semester = ? WHERE id = ?",
+            (
+                student["name"],
+                student["usn"],
+                student["branch"],
+                student["semester"],
+                student_id,
+            ),
+        )
+    except sqlite3.IntegrityError as exc:
+        return duplicate_usn_response(db, exc)
+
     db.commit()
     return ok(row_to_dict(find_student(student_id)))
 
